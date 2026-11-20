@@ -4,6 +4,7 @@
 
 ## 使い分け
 
+- [2026-11-20 予算通知の本番反映記録](deployments/2026-11-20-budget-activity-channel.md) — 申請作成・承認・却下と収支入力のチャンネル通知、設定と送信確認。
 - [予算取消機能の更新手順](budget-cancellation-upgrade.md) — DB拡張・既存履歴・更新と切り戻し。
 - [予算取消の設計](superpowers/specs/2026-11-02-cancel-budget-design.md) — 履歴指定の取消と競合対策。
 - [予算コマンドの英語統一と入力候補](superpowers/specs/2026-11-03-budget-command-consistency.md) — 履歴統合・取消候補・旧名の移行。
