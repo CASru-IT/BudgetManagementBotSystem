@@ -1,0 +1,6 @@
+services:
+  test:
+    image: ghcr.io/${{ github.repository }}/budgetmanagementbotsystem-ci:latest
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
