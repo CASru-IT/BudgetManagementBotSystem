@@ -47,7 +47,7 @@ jobs:
         run: |
           docker-compose -f docker-compose.yml run --rm test dotnet test
       #uses: /.github/workflows/test.yaml
-      
+
 jobs:
     coverage_test: #テストカバレッジ率の測定
       name: Coverage Test
@@ -58,15 +58,15 @@ jobs:
           docker-compose -f docker-compose.ci.yml run --rm test dotnet test --collect:"XPlat Code Coverage"
 
       #uses: /.github/workflows/coverage.yaml
-jobs:
-    mutation_test: #ミューテーションテスト
-      #uses: /.github/workflows/mutation.yaml
-jobs:
-    dependency_test: #依存関係テスト
-      #uses: /.github/workflows/dependency.yaml
-jobs:
-    vulnerability_test: #脆弱性テスト
-      #uses: /.github/workflows/vulnerability.yaml
+# jobs:
+#     mutation_test: #ミューテーションテスト
+#       #uses: /.github/workflows/mutation.yaml
+# jobs:
+#     dependency_test: #依存関係テスト
+#       #uses: /.github/workflows/dependency.yaml
+# jobs:
+#     vulnerability_test: #脆弱性テスト
+#       #uses: /.github/workflows/vulnerability.yaml
 
 
 
