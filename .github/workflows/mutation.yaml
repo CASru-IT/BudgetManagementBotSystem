@@ -1,5 +1,0 @@
-name: mutation test
-on:
-  schedule:
-    - cron: '0 0 * * *' # 毎日0時に実行
-  
