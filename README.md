@@ -22,12 +22,16 @@ Discord 上で動作する予算管理 Bot システムです。
   - `/revoke-approval` — 承認の取り消し
 - 予算関連
   - `/remaining-budget` — 班の残予算確認
-  - `/usage-history` — 取引履歴表示
+  - `/budget-history` — 収入・支出・取消を含む予算履歴
+  - `/cancel-budget` — 追加予算を候補付きの履歴IDで選択して取消（管理者・会長・会計）
   - `/add-budget` — 追加予算の付与（管理者権限）
 - 班・ユーザー管理
   - `/register-group`, `/delete-group`, `/list-groups`
   - `/register-user`, `/set-user-role`, `/remove-user`
   - `/assign-group`, `/unassign-group`, `/group-members`, `/list-users`, `/user-info`
+  - 複数班に所属可能。`/assign-group` は所属追加、`/unassign-group` は `group-id` で指定した班のみ解除します。
+
+既存環境の複数所属対応への更新は [更新手順](docs/multiple-groups-upgrade.md) を参照してください。
 
 詳しい実装状況は [実装状況](docs/implementation.md) を参照してください。
 
@@ -70,6 +74,10 @@ cp .env.example .env
 - `Discord__GuildId` (`Guild` 登録時は必須)
   - コマンドを登録する Discord サーバー ID を指定します。
   - `Discord__CommandRegistrationMode=Global` の場合は不要です。
+
+- `Discord__BudgetActivityChannelId`（任意）
+  - 予算申請の作成・承認・却下、追加予算の付与、管理者による収支入力を知らせるテキストチャンネルのIDです。Discordのチャンネルリンクの末尾にある数字を、デプロイ先の `.env` に設定します。空欄でチャンネル通知を停止できます。
+  - Botに対象チャンネルの「チャンネルを見る」「メッセージを送信」「埋め込みリンク」権限が必要です。設定を変更したら `docker compose up -d app` で反映します。
 
 - `DB_USER`, `DB_PASSWORD`, `DB_NAME` (推奨)
   - Compose のデフォルト設定ではこれらの値から接続文字列を生成します（`ConnectionStrings__Db` が未指定の場合）。

@@ -23,12 +23,7 @@ namespace BudgetManagementBotSystem.Application.UseCases.Budget
             var user = await _userRepository.GetByDiscordUserIdAsync(discordUserId);
             if (user == null) throw new ArgumentException("Discord user not registered");
 
-            if (!user.GroupId.HasValue && !targetGroupId.HasValue && !IsPrivileged(user))
-            {
-                throw new UnauthorizedAccessException("User has no group and is not privileged");
-            }
-
-            int gid = targetGroupId ?? user.GroupId!.Value;
+            int gid = ResolveGroupId(user, targetGroupId);
             var group = await _groupRepository.GetByIdAsync(gid);
             if (group == null) throw new ArgumentException("Group not found");
 
@@ -62,7 +57,7 @@ namespace BudgetManagementBotSystem.Application.UseCases.Budget
             var user = await _userRepository.GetByDiscordUserIdAsync(discordUserId);
             if (user == null) throw new ArgumentException("Discord user not registered");
 
-            int targetGroupId = groupId ?? user.GroupId!.Value;
+            int targetGroupId = ResolveGroupId(user, groupId);
             var group = await _groupRepository.GetByIdAsync(targetGroupId);
             if (group == null) return new PagedResult<TransactionDto> { Total = 0, Page = page, PageSize = pageSize };
 
@@ -77,6 +72,12 @@ namespace BudgetManagementBotSystem.Application.UseCases.Budget
             var total = txs.Count;
             var items = txs.Skip((page - 1) * pageSize).Take(pageSize).Select(t => new TransactionDto
             {
+                TransactionId = t.Id,
+                Kind = t.Kind,
+                ReversesTransactionId = t.ReversesTransactionId,
+                ReversedByTransactionId = group.BudgetTransactions.FirstOrDefault(x => x.ReversesTransactionId == t.Id)?.Id,
+                CancelledByUserId = t.CancelledByUserId,
+                CancellationReason = t.CancellationReason,
                 GroupId = group.Id,
                 GroupName = group.Name,
                 IsIncome = t.IsIncome,
@@ -92,7 +93,8 @@ namespace BudgetManagementBotSystem.Application.UseCases.Budget
                 PageSize = pageSize,
                 Items = items
                 ,
-                ResolvedFiscalYear = resolvedFiscalYear.Year
+                ResolvedFiscalYear = resolvedFiscalYear.Year,
+                ResolvedGroupId = group.Id
             };
         }
 
@@ -103,6 +105,12 @@ namespace BudgetManagementBotSystem.Application.UseCases.Budget
 
             var allTx = groups.SelectMany(g => g.BudgetTransactions.Select(t => new TransactionDto
             {
+                TransactionId = t.Id,
+                Kind = t.Kind,
+                ReversesTransactionId = t.ReversesTransactionId,
+                ReversedByTransactionId = g.BudgetTransactions.FirstOrDefault(x => x.ReversesTransactionId == t.Id)?.Id,
+                CancelledByUserId = t.CancelledByUserId,
+                CancellationReason = t.CancellationReason,
                 GroupId = g.Id,
                 GroupName = g.Name,
                 IsIncome = t.IsIncome,
@@ -114,13 +122,11 @@ namespace BudgetManagementBotSystem.Application.UseCases.Budget
             return allTx;
         }
 
-        private bool IsPrivileged(BudgetManagementBotSystem.Domain.Entities.User user)
+        private static int ResolveGroupId(BudgetManagementBotSystem.Domain.Entities.User user, int? requestedGroupId)
         {
-            var role = user.Role;
-            return role == BudgetManagementBotSystem.Domain.Enums.AccountRole.Admin
-                || role == BudgetManagementBotSystem.Domain.Enums.AccountRole.Accountant
-                || role == BudgetManagementBotSystem.Domain.Enums.AccountRole.President
-                || role == BudgetManagementBotSystem.Domain.Enums.AccountRole.GroupLeader;
+            if (requestedGroupId.HasValue) return requestedGroupId.Value;
+            if (user.GroupIds.Count == 1) return user.GroupIds[0];
+            throw new BudgetManagementBotSystem.Application.Exceptions.GroupSelectionRequiredException(user.GroupIds);
         }
     }
 }

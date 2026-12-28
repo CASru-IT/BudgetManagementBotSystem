@@ -1,5 +1,7 @@
+using BudgetManagementBotSystem.Application.DTOs;
 using BudgetManagementBotSystem.Application.UseCases.RequestWorkflow;
 using BudgetManagementBotSystem.Domain.Enums;
+using BudgetManagementBotSystem.Domain.Exceptions;
 using BudgetManagementBotSystem.Domain.Repository;
 using BudgetManagementBotSystem.Presentation.Discord.Helpers;
 using BudgetManagementBotSystem.Presentation.Discord.Models;
@@ -13,8 +15,10 @@ public class RequestComponentModule : InteractionModuleBase<SocketInteractionCon
 {
     private readonly SubmitBudgetRequestUseCase _submitBudgetRequestUseCase;
     private readonly IUserRepository _userRepository;
+    private readonly IGroupRepository _groupRepository;
     private readonly PendingRequestConfirmationStore _store;
     private readonly DiscordRequestNotificationService _notificationService;
+    private readonly BudgetActivityChannel _activityChannel;
     private readonly RequestWorkflowInteractionService _requestWorkflowInteractionService;
     private readonly ILogger<RequestComponentModule> _logger;
 
@@ -24,12 +28,16 @@ public class RequestComponentModule : InteractionModuleBase<SocketInteractionCon
         PendingRequestConfirmationStore store,
         DiscordRequestNotificationService notificationService,
         RequestWorkflowInteractionService requestWorkflowInteractionService,
-        ILogger<RequestComponentModule> logger)
+        ILogger<RequestComponentModule> logger,
+        IGroupRepository groupRepository,
+        BudgetActivityChannel activityChannel)
     {
         _submitBudgetRequestUseCase = submitBudgetRequestUseCase;
         _userRepository = userRepository;
+        _groupRepository = groupRepository;
         _store = store;
         _notificationService = notificationService;
+        _activityChannel = activityChannel;
         _requestWorkflowInteractionService = requestWorkflowInteractionService;
         _logger = logger;
     }
@@ -75,6 +83,8 @@ public class RequestComponentModule : InteractionModuleBase<SocketInteractionCon
                 confirmation.Description,
                 confirmation.EvidenceFiles);
 
+            var summary = new BudgetRequestSummary(requestId, confirmation.GroupId, confirmation.GroupName, confirmation.Amount);
+            await _activityChannel.NotifyRequestAsync("予算申請が作成されました", confirmation.RequesterDiscordUserId, summary);
             var notifiedCount = await _notificationService.NotifyAccountantsAsync(
                 requestId,
                 confirmation.GroupId,
@@ -92,6 +102,10 @@ public class RequestComponentModule : InteractionModuleBase<SocketInteractionCon
                     savedEvidenceCount,
                     notifiedCount),
                 ephemeral: true);
+        }
+        catch (BudgetRequestMembershipException ex)
+        {
+            await FollowupAsync(embed: await RequestMembershipFeedback.BuildAsync(ex, _groupRepository, _logger), ephemeral: true);
         }
         catch (ArgumentNullException)
         {
@@ -164,8 +178,8 @@ public class RequestComponentModule : InteractionModuleBase<SocketInteractionCon
 
         try
         {
-            var notificationSent = await _requestWorkflowInteractionService.ApproveAsync(parsedRequestId, Context.User.Id);
-            await FollowupAsync(embed: DiscordEmbedFactory.BuildApprovalResultEmbed(parsedRequestId, notificationSent), ephemeral: true);
+            await _requestWorkflowInteractionService.ApproveAsync(parsedRequestId, Context.User.Id,
+                sent => FollowupAsync(embed: DiscordEmbedFactory.BuildApprovalResultEmbed(parsedRequestId, sent), ephemeral: true));
         }
         catch (UnauthorizedAccessException)
         {
@@ -222,8 +236,8 @@ public class RequestComponentModule : InteractionModuleBase<SocketInteractionCon
 
         try
         {
-            var notificationSent = await _requestWorkflowInteractionService.RejectAsync(parsedRequestId, Context.User.Id, reason);
-            await FollowupAsync(embed: DiscordEmbedFactory.BuildRejectionResultEmbed(parsedRequestId, notificationSent, reason), ephemeral: true);
+            await _requestWorkflowInteractionService.RejectAsync(parsedRequestId, Context.User.Id, reason,
+                sent => FollowupAsync(embed: DiscordEmbedFactory.BuildRejectionResultEmbed(parsedRequestId, sent, reason), ephemeral: true));
         }
         catch (UnauthorizedAccessException)
         {
