@@ -70,7 +70,7 @@ namespace BudgetManagementBotSystem.Presentation.Discord.Helpers
             var totalPages = GetTotalPages(result.Total, result.PageSize);
             var fiscalYear = requestedFiscalYear ?? result.ResolvedFiscalYear;
             var embed = new EmbedBuilder()
-                .WithTitle("予算使用履歴")
+                .WithTitle("予算履歴（収入・支出・取消）")
                 .WithColor(Color.Blue)
                 .AddField("ページ", $"{result.Page}/{totalPages}", true)
                 .AddField("合計件数", result.Total.ToString(), true)
@@ -283,7 +283,7 @@ namespace BudgetManagementBotSystem.Presentation.Discord.Helpers
             {
                 embed.AddField(
                     $"ID {user.Id} / {user.Name}",
-                    $"Role: `{user.Role}`\n班ID: `{(user.GroupId.HasValue ? user.GroupId.Value.ToString() : "未所属")}`\n状態: {(user.IsActive ? "有効" : "無効")}",
+                    $"Role: `{user.Role}`\n班ID: `{FormatGroupIds(user, 8)}`\n状態: {(user.IsActive ? "有効" : "無効")}",
                     true);
             }
 
@@ -300,9 +300,16 @@ namespace BudgetManagementBotSystem.Presentation.Discord.Helpers
                 .AddField("名前", user.Name, true)
                 .AddField("DiscordUserId", user.DiscordUserId.ToString(), true)
                 .AddField("Role", user.Role.ToString(), true)
-                .AddField("所属班", user.GroupId.HasValue ? $"班ID {user.GroupId.Value}" : "未所属", true)
+                .AddField("所属班ID", FormatGroupIds(user), true)
                 .AddField("状態", user.IsActive ? "有効" : "無効", true)
                 .Build();
+        }
+
+        private static string FormatGroupIds(User user, int maxGroups = 20)
+        {
+            var ids = user.GroupIds;
+            if (ids.Count == 0) return "未所属";
+            return string.Join(", ", ids.Take(maxGroups)) + (ids.Count > maxGroups ? $" ほか{ids.Count - maxGroups}班" : "");
         }
 
         public static Embed BuildGroupMembersEmbed(int groupId, IEnumerable<User> members)
@@ -367,7 +374,7 @@ namespace BudgetManagementBotSystem.Presentation.Discord.Helpers
 
             if (user.Role == AccountRole.Accountant || user.Role == AccountRole.President || user.Role == AccountRole.Admin)
             {
-                embed.AddField("会計担当者向け", "`/pending-list`\n`/approve`\n`/reject`\n`/usage-history`");
+                embed.AddField("会計担当者向け", "`/pending-list`\n`/approve`\n`/reject`\n`/budget-history`\n`/cancel-budget`");
             }
 
             if (user.Role == AccountRole.Admin || user.Role == AccountRole.President)
@@ -512,10 +519,19 @@ namespace BudgetManagementBotSystem.Presentation.Discord.Helpers
         {
             foreach (var transaction in transactions.Take(MaxListItems))
             {
-                var type = transaction.IsIncome ? "収入" : "支出";
+                var type = transaction.Kind switch
+                {
+                    BudgetTransactionKind.BudgetCancellation => "予算取消",
+                    BudgetTransactionKind.BudgetAddition => "予算追加",
+                    BudgetTransactionKind.ApprovalRefund => "承認取消の返金",
+                    _ => transaction.IsIncome ? "収入（旧履歴・由来未確認）" : "支出"
+                };
+                var audit = transaction.ReversedByTransactionId.HasValue ? $"\n取消済（取消履歴ID: `{transaction.ReversedByTransactionId}`）" : "";
+                if (transaction.ReversesTransactionId.HasValue)
+                    audit += $"\n取消元履歴ID: `{transaction.ReversesTransactionId}`\n実行者の登録ユーザーID: `{transaction.CancelledByUserId}`\n理由: {Truncate(transaction.CancellationReason ?? "", 500)}";
                 embed.AddField(
-                    $"{transaction.GroupName} / {type} / {transaction.Amount:C}",
-                    $"日付: `{transaction.TransactionDate:yyyy-MM-dd}`\n会計年度: `{transaction.FiscalYear}`");
+                    Truncate($"履歴ID {transaction.TransactionId} / {type} / {transaction.Amount:N2}円 / {transaction.GroupName}", 80),
+                    Truncate($"日時（日本時間）: `{transaction.TransactionDate.AddHours(9):yyyy-MM-dd HH:mm:ss}`\n会計年度: `{transaction.FiscalYear}`{audit}", 200));
             }
         }
 

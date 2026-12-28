@@ -1,12 +1,21 @@
 # BudgetManagementBotSystem — 実装状況
 
-このドキュメントは現行実装（2026-06 時点）の状況をまとめます。
+このドキュメントは現行実装（2026-10 時点）の状況をまとめます。
+
+複数班所属に対応済みです。`UserGroupMemberships` に所属を保存し、`/assign-group` は追加、`/unassign-group` は指定班のみ解除します。申請判定・所属限定一覧・ユーザー情報・拒否案内も複数所属を扱います。既存所属は起動時に一度だけ移行します。詳細は [運用資料](operations.md) と [設計](superpowers/specs/2026-10-31-multiple-groups-design.md) を参照してください。
 
 設計の前提や各ユースケースの処理フローは [設計資料](design.md) を、コマンドの優先度や実装順序は [コマンド実装計画](command-implementation-plan.md) を参照してください。
 
 ## 現在の実装状況（2026-06 時点）
 
 ### 実装済み
+
+- 予算申請の作成・承認・却下、追加予算の付与、管理者による収支入力の保存後に、デプロイ設定で指定したDiscordチャンネルへ通知します。承認・却下はスラッシュコマンドと申請詳細のボタンで共通の処理を使い、申請者へのDMとチャンネル投稿を行います。[運用資料](operations.md#チャンネルへの予算通知)
+
+- `/cancel-budget`: 履歴IDによる確認付き予算追加取消。有効なAdmin / President / Accountantのみ。理由と実行者を保存し、二重取消・必要予算不足を拒否。
+- 履歴は `/budget-history` に統合し、収入・支出・取消を表示。`/cancel-budget` の `transaction-id` は権限と取消可能性を検査した候補を返す。旧名は移行案内の対象。
+- `Group.BudgetRevision` と取消元IDの一意制約: 同時処理の競合を検知。既存PostgreSQL DBは起動時に列・制約を冪等に追加。
+- 収入の由来を新規記録から区別。旧収入は由来未確認として確認画面に表示。
 
 - Worker 起動時に `Discord:Token` を読み取り、Discord Bot を起動
 - スラッシュコマンドは `Discord:CommandRegistrationMode` に従って Guild / Global に登録
@@ -54,7 +63,7 @@
   - `/remove-user` でユーザーを無効化
   - `/activate-user` で無効化済みユーザーを再有効化
 - 一覧系コマンドのページングボタン
-  - `/usage-history`、`/list-requests`、`/pending-list` は2ページ以上の結果で「前へ」「更新」「次へ」ボタンを表示します。
+  - `/budget-history`、`/list-requests`、`/pending-list` は2ページ以上の結果で「前へ」「更新」「次へ」ボタンを表示します。
   - 検索条件は `PagingSessionStore` に15分間保持し、Discordの `customId` には短い token のみを含めます。
   - ページングボタンを操作できるのは、一覧を表示した本人のみです。
   - ボタン操作時は対象 UseCase を再実行し、Embed とボタン状態を同じメッセージ上で更新します。
@@ -96,7 +105,7 @@
   - `/reject`
   - `/revoke-approval`
   - `/remaining-budget`
-  - `/usage-history`
+  - `/budget-history`
   - `/add-budget`
   - `/all-history`
   - `/become-admin`
